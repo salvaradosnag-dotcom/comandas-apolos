@@ -1,0 +1,10 @@
+{
+  "name": "Apolo's Lunch",
+  "short_name": "Apolo's",
+  "lang": "es",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fffbea",
+  "theme_color": "#141414",
+  "icons": []
+}
