@@ -174,7 +174,8 @@ const EVENTO_MENU=[
  {cat:"Dulces",name:"Pan de pascua decorado",price:1000},
  {cat:"Para tomar",name:"Cola de mono (vaso)",price:1500},
  {cat:"Para tomar",name:"Café",price:500},
- {cat:"Para tomar",name:"Té",price:500}
+ {cat:"Para tomar",name:"Té",price:500},
+ {cat:"Para tomar",name:"Vaso de bebida",price:700}
 ];
 // durante el evento (hasta el 20/12) el teléfono sin modo guardado abre en Evento
 const _hoyEv=(()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()})()<=20261220;
@@ -187,6 +188,10 @@ let menu=store.get(menuKey(),modo==="evento"?EVENTO_MENU:DEFAULT_MENU);
 if(!store.get("apolos_evento_v2",false)){const me=store.get("apolos_menu_evento",null);
   if(me){me.forEach(m=>{if(m.name==="Choriqueso"&&m.price===1200)m.price=1500});store.set("apolos_menu_evento",me);if(modo==="evento")menu=me}
   store.set("apolos_evento_v2",true)}
+// 20/12: se agrega el vaso de bebida al menú del evento ya guardado (una sola vez)
+if(!store.get("apolos_evento_v3",false)){const me=store.get("apolos_menu_evento",null);
+  if(Array.isArray(me)&&!me.some(m=>m&&m.name==="Vaso de bebida")){me.push({cat:"Para tomar",name:"Vaso de bebida",price:700});store.set("apolos_menu_evento",me);if(modo==="evento")menu=me}
+  store.set("apolos_evento_v3",true)}
 let num=store.get("apolos_num",1);
 let lines=[];let tipo="Retiro",pago="Efectivo";
 const $=id=>document.getElementById(id);
