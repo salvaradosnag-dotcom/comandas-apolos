@@ -469,6 +469,8 @@ let disp=store.get("apolos_disp","");if(!disp){disp="c"+Math.random().toString(3
 // el 20/12 no hubo almuerzo: lo cobrado en modo Almuerzo ese día es del evento
 if(!store.get("apolos_fix20",false)){ventas.forEach(v=>{if(v.d==="2026-12-20"&&v.modo==="almuerzo"){v.modo="evento";v.pagado=true}});store.set("apolos_ventas",ventas);store.set("apolos_fix20",true)}
 let remotas=null,evErr="";
+// el número de comanda va dentro del id (…-AAAA-MM-DD-número-…), así se ve también en los otros celulares
+function numDeId(id){const m=/-\d{4}-\d{2}-\d{2}-(\d+)-/.exec(id||"");return m?+m[1]:""}
 async function evApi(body){const r=await fetch(EV_API,{method:"POST",headers:{"content-type":"application/json","x-comandas-token":store.get("apolos_bot_tok","")},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));if(r.status===401){evErr="clave";throw new Error("clave")}if(!r.ok||!j.ok)throw new Error(j.error||("HTTP "+r.status));return j}
 function evIds(){let c=false;ventas.forEach(v=>{if(v.modo==="evento"&&!v.id){v.id=disp+"-"+v.d+"-"+v.n+"-"+(v.h||"").replace(/\D/g,"");v.sub=false;c=true}});if(c)store.set("apolos_ventas",ventas)}
@@ -480,7 +482,8 @@ async function evSync(){if(evSub)return;evSub=true;
     if(pend.length){const j=await evApi({action:"guardar",ventas:pend.map(v=>({id:v.id,fecha:v.d,hora:v.h,total:v.total,pago:v.pago,items:v.items,dispositivo:disp}))});
       const ok=new Set(j.guardadas||[]);ventas=store.get("apolos_ventas",ventas);ventas.forEach(v=>{if(ok.has(v.id))v.sub=true});store.set("apolos_ventas",ventas)}
     const j=await evApi({action:"listar",fecha:hoyISO()});
-    remotas=(j.ventas||[]).filter(r=>r.dispositivo!=="prueba").map(r=>({id:r.id,d:r.fecha,h:r.hora,total:r.total,pago:r.pago,items:r.items||[],pagado:true,sub:true,modo:"evento",n:""}));evErr=""}
+    const locN={};ventas.forEach(v=>{if(v.id)locN[v.id]=v.n});
+    remotas=(j.ventas||[]).filter(r=>r.dispositivo!=="prueba").map(r=>({id:r.id,d:r.fecha,h:r.hora,total:r.total,pago:r.pago,items:r.items||[],pagado:true,sub:true,modo:"evento",n:locN[r.id]||numDeId(r.id)}));evErr=""}
   catch(e){if(evErr!=="clave")evErr="red"}
   finally{evSub=false;pintarHoy();if($("hist").style.display==="block"&&$("hist").textContent.indexOf("Vendido hoy")>=0)showResumen()}}
 function evEstado(){const n=ventas.filter(v=>v.modo==="evento"&&v.d===hoyISO()&&!v.sub).length;
@@ -496,7 +499,7 @@ function registrarVenta(pagadoYa){
   ventas=ventas.filter(v=>!(v.d===hoyISO()&&v.n===num&&v.modo===modo));
   const nv={n:num,d:hoyISO(),h:new Date().toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}),modo,total,pago,
     pagado:pagadoYa||$("pagado").checked,items:lines.map(l=>({n:l.name,q:l.qty,p:l.price}))};
-  if(modo==="evento"){nv.id=disp+"-"+Date.now();nv.sub=false}
+  if(modo==="evento"){nv.id=disp+"-"+nv.d+"-"+num+"-"+Date.now();nv.sub=false}
   ventas.push(nv);
   ventas=ventas.slice(-3000);store.set("apolos_ventas",ventas);pintarHoy();if(modo==="evento")evSync();return total;
 }

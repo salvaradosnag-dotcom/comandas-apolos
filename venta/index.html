@@ -103,7 +103,8 @@ async function sincronizar(){
     if(pend.length){const j=await api({action:"guardar",ventas:pend.map(v=>({id:v.id,fecha:v.d,hora:v.h,total:v.total,pago:v.pago,items:v.items,dispositivo:disp}))});
       const ok=new Set(j.guardadas);const vs2=store.get("apolos_ventas",[]);vs2.forEach(v=>{if(ok.has(v.id))v.sub=true});store.set("apolos_ventas",vs2)}
     const j=await api({action:"listar",fecha:hoyISO()});
-    remotas=j.ventas.filter(r=>r.dispositivo!=="prueba").map(r=>({id:r.id,d:r.fecha,h:r.hora,total:r.total,pago:r.pago,items:r.items,disp:r.dispositivo,sub:true,modo:"evento"}));ultimoError="";
+    const locN={};store.get("apolos_ventas",[]).forEach(v=>{if(v.id)locN[v.id]=v.n});
+    remotas=j.ventas.filter(r=>r.dispositivo!=="prueba").map(r=>({id:r.id,d:r.fecha,h:r.hora,total:r.total,pago:r.pago,items:r.items,disp:r.dispositivo,sub:true,modo:"evento",n:locN[r.id]||((/-\d{4}-\d{2}-\d{2}-(\d+)-/.exec(r.id)||[])[1]||"")}));ultimoError="";
   }catch(e){ultimoError=/Clave/.test(e.message)?"clave":"red"}
   finally{subiendo=false;pintarEstado()}
 }
@@ -145,7 +146,7 @@ $("cobrar").onclick=()=>{
   const total=items.reduce((s,i)=>s+i.q*i.p,0);
   let num=store.get("apolos_num",1);
   const ventas=store.get("apolos_ventas",[]);
-  ventas.push({id:disp+"-"+Date.now(),sub:false,n:num,d:hoyISO(),h:new Date().toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}),modo:"evento",total,pago,pagado:true,items,origen:"venta"});
+  ventas.push({id:disp+"-"+hoyISO()+"-"+num+"-"+Date.now(),sub:false,n:num,d:hoyISO(),h:new Date().toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}),modo:"evento",total,pago,pagado:true,items,origen:"venta"});
   store.set("apolos_ventas",ventas.slice(-3000));store.set("apolos_num",num+1);
   toast("✓ Cobrado<br>"+clp(total)+"<br><span style='font-size:18px'>"+pago+"</span>");
   pedido={};ponerPago("Efectivo");pintar();sincronizar();
