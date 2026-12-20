@@ -164,7 +164,7 @@ const MODS={
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 // Menú del evento "Belleza en tu Barrio" (dom 20/12), precios del afiche. Se guarda aparte del almuerzo.
 const EVENTO_MENU=[
- {cat:"Comida",name:"Choriqueso",price:1200},
+ {cat:"Comida",name:"Choriqueso",price:1500},
  {cat:"Comida",name:"Sellado jamón queso",price:1500},
  {cat:"Comida",name:"Sopaipillas con pebre (plato de 3)",price:1500},
  {cat:"Comida",name:"Sopaipillas con pebre y queso",price:2000},
@@ -179,6 +179,10 @@ const EVENTO_MENU=[
 let modo=store.get("apolos_modo","almuerzo");
 const menuKey=()=>modo==="evento"?"apolos_menu_evento":"apolos_menu";
 let menu=store.get(menuKey(),modo==="evento"?EVENTO_MENU:DEFAULT_MENU);
+// 20/12: el choriqueso sube a $1.500 también en los teléfonos que ya tenían guardado el menú del evento (una sola vez)
+if(!store.get("apolos_evento_v2",false)){const me=store.get("apolos_menu_evento",null);
+  if(me){me.forEach(m=>{if(m.name==="Choriqueso"&&m.price===1200)m.price=1500});store.set("apolos_menu_evento",me);if(modo==="evento")menu=me}
+  store.set("apolos_evento_v2",true)}
 let num=store.get("apolos_num",1);
 let lines=[];let tipo="Retiro",pago="Efectivo";
 const $=id=>document.getElementById(id);
