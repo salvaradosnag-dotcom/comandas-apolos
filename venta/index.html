@@ -43,6 +43,7 @@ td.r{text-align:right;white-space:nowrap}
 <body>
 <main id="venta">
   <h1><span>Venta Apolo's</span><span class="mut" id="hoyMini"></span></h1>
+  <div id="estado" class="mut" style="margin:-6px 4px 8px"></div>
   <div class="grid" id="productos"></div>
   <div class="caja">
     <div id="lineas"></div>
@@ -80,8 +81,48 @@ const clp=n=>"$"+Math.round(n).toLocaleString("es-CL");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const hoyISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 let pedido={};let pago="Efectivo";
+// ---- ventas compartidas entre celulares (Supabase, función evento-ventas) ----
+const API="https://esluzyodiqcjbwjijwqq.supabase.co/functions/v1/evento-ventas";
+const clave=()=>store.get("apolos_bot_tok","");
+let disp=store.get("apolos_disp","");if(!disp){disp="c"+Math.random().toString(36).slice(2,8);store.set("apolos_disp",disp)}
+let remotas=null;let ultimoError="";
+async function api(body){const r=await fetch(API,{method:"POST",headers:{"content-type":"application/json","x-comandas-token":clave()},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error(j.error||("error "+r.status));return j}
+// toda venta del evento en este teléfono lleva un id; las de la app de comandas también (así se suben las de hoy)
+function conIds(){const vs=store.get("apolos_ventas",[]);let cambio=false;
+  vs.forEach(v=>{if(v.modo==="evento"&&!v.id){v.id=disp+"-"+v.d+"-"+v.n+"-"+(v.h||"").replace(/\D/g,"");v.sub=false;cambio=true}});
+  if(cambio)store.set("apolos_ventas",vs);return vs}
+let subiendo=false;
+async function sincronizar(){
+  if(subiendo)return;subiendo=true;
+  try{
+    if(!clave()){remotas=null;ultimoError="sinclave";return}
+    const vs=conIds();const pend=vs.filter(v=>v.modo==="evento"&&v.id&&!v.sub);
+    if(pend.length){const j=await api({action:"guardar",ventas:pend.map(v=>({id:v.id,fecha:v.d,hora:v.h,total:v.total,pago:v.pago,items:v.items,dispositivo:disp}))});
+      const ok=new Set(j.guardadas);const vs2=store.get("apolos_ventas",[]);vs2.forEach(v=>{if(ok.has(v.id))v.sub=true});store.set("apolos_ventas",vs2)}
+    const j=await api({action:"listar",fecha:hoyISO()});
+    remotas=j.ventas.filter(r=>r.dispositivo!=="prueba").map(r=>({id:r.id,d:r.fecha,h:r.hora,total:r.total,pago:r.pago,items:r.items,disp:r.dispositivo,sub:true,modo:"evento"}));ultimoError="";
+  }catch(e){ultimoError=/Clave/.test(e.message)?"clave":"red"}
+  finally{subiendo=false;pintarEstado()}
+}
+function pendientes(){return store.get("apolos_ventas",[]).filter(v=>v.modo==="evento"&&!v.sub)}
+function pintarEstado(){
+  const n=pendientes().length;let t;
+  if(ultimoError==="sinclave")t="📱 Ventas solo en este teléfono (falta la clave, en Vendido hoy)";
+  else if(ultimoError==="clave")t="⚠️ Clave incorrecta: revisa la clave en Vendido hoy";
+  else if(ultimoError==="red"||n)t="⚠️ Sin señal: "+n+" venta(s) por subir, se suben solas";
+  else if(remotas)t="✓ Compartido con los otros celulares";
+  else t="";
+  $("estado").textContent=t;
+  const vs=ventasHoy();$("hoyMini").textContent="Hoy "+clp(vs.reduce((s,v)=>s+v.total,0));
+}
 function toast(t){const e=$("toast");e.innerHTML=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1600)}
-function ventasHoy(){return store.get("apolos_ventas",[]).filter(v=>v.d===hoyISO()&&v.modo==="evento")}
+function ventasHoy(){
+  const locales=store.get("apolos_ventas",[]).filter(v=>v.d===hoyISO()&&v.modo==="evento");
+  if(!remotas)return locales;
+  const ids=new Set(remotas.map(v=>v.id));
+  return [...remotas,...locales.filter(v=>!v.sub&&!(v.id&&ids.has(v.id)))];
+}
 function pintar(){
   $("productos").innerHTML=PRODUCTOS.map((x,i)=>`<button class="p" data-i="${i}">${esc(x.n)}<small>${clp(x.p)}</small>${pedido[x.n]?`<span class="c">${pedido[x.n]}</span>`:""}</button>`).join("");
   $("productos").querySelectorAll(".p").forEach(b=>b.onclick=()=>{const x=PRODUCTOS[+b.dataset.i];pedido[x.n]=(pedido[x.n]||0)+1;pintar()});
@@ -91,7 +132,7 @@ function pintar(){
   const t=ls.reduce((s,x)=>s+pedido[x.n]*x.p,0);
   $("total").textContent=clp(t);
   $("cobrar").disabled=!t;$("cobrar").textContent=t?"Cobrar "+clp(t):"Cobrar";
-  const vs=ventasHoy();$("hoyMini").textContent="Hoy "+clp(vs.reduce((s,v)=>s+v.total,0));
+  pintarEstado();
 }
 $("pagos").querySelectorAll("button").forEach(b=>b.onclick=()=>{pago=b.dataset.v;$("pagos").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))});
 function ponerPago(v){pago=v;$("pagos").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.v===v))}
@@ -102,10 +143,10 @@ $("cobrar").onclick=()=>{
   const total=items.reduce((s,i)=>s+i.q*i.p,0);
   let num=store.get("apolos_num",1);
   const ventas=store.get("apolos_ventas",[]);
-  ventas.push({n:num,d:hoyISO(),h:new Date().toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}),modo:"evento",total,pago,pagado:true,items,origen:"venta"});
+  ventas.push({id:disp+"-"+Date.now(),sub:false,n:num,d:hoyISO(),h:new Date().toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}),modo:"evento",total,pago,pagado:true,items,origen:"venta"});
   store.set("apolos_ventas",ventas.slice(-3000));store.set("apolos_num",num+1);
   toast("✓ Cobrado<br>"+clp(total)+"<br><span style='font-size:18px'>"+pago+"</span>");
-  pedido={};ponerPago("Efectivo");pintar();
+  pedido={};ponerPago("Efectivo");pintar();sincronizar();
 };
 function verHoy(){
   $("venta").style.display="none";$("resumen").style.display="block";window.scrollTo(0,0);
@@ -113,20 +154,28 @@ function verHoy(){
   const porPago={};vs.forEach(v=>porPago[v.pago]=(porPago[v.pago]||0)+v.total);
   const porProd={};vs.forEach(v=>v.items.forEach(i=>{const x=porProd[i.n]||(porProd[i.n]={q:0,m:0});x.q+=i.q;x.m+=i.q*i.p}));
   $("resumen").innerHTML=`<h1><span>Vendido hoy</span></h1>
-   <div class="caja"><div class="big">${clp(tot)}</div><div class="mut">${vs.length} venta(s) en este teléfono</div>
+   <div class="caja"><div class="big">${clp(tot)}</div><div class="mut">${vs.length} venta(s) ${remotas?"de todos los celulares":"en este teléfono"}</div>
    <table style="margin-top:8px">${Object.entries(porPago).map(([k,m])=>`<tr><td>${esc(k)}</td><td class="r"><b>${clp(m)}</b></td></tr>`).join("")}</table></div>
    ${vs.length?`<div class="caja"><b>Por producto</b><table>${Object.entries(porProd).sort((a,b)=>b[1].m-a[1].m).map(([k,x])=>`<tr><td>${esc(k)}</td><td class="r">${x.q}</td><td class="r">${clp(x.m)}</td></tr>`).join("")}</table></div>
-   <div class="caja"><b>Ventas</b><table>${vs.slice().reverse().map(v=>`<tr><td>${v.h} · ${esc(v.items.map(i=>i.q+"× "+i.n).join(", "))}<div class="mut">${esc(v.pago)}</div></td><td class="r"><b>${clp(v.total)}</b></td><td class="r"><button class="x" data-k="${v.n}">✕</button></td></tr>`).join("")}</table>
+   <div class="caja"><b>Ventas</b><table>${vs.slice().reverse().map(v=>`<tr><td>${v.h} · ${esc(v.items.map(i=>i.q+"× "+i.n).join(", "))}<div class="mut">${esc(v.pago)}</div></td><td class="r"><b>${clp(v.total)}</b></td><td class="r"><button class="x" data-k="${esc(v.id||("n"+v.n))}">✕</button></td></tr>`).join("")}</table>
    <div class="mut" style="margin-top:6px">Para borrar una venta mal hecha, toca ✕ dos veces.</div></div>`:""}
-   <button class="cobrar" id="volver" style="background:var(--ink)">← Volver a vender</button>`;
+   <button class="cobrar" id="volver" style="background:var(--ink)">← Volver a vender</button>
+   <div class="caja"><b>Clave para compartir las ventas</b><div class="mut">La misma "Clave del bot" de la app de comandas.</div>
+   <input id="claveIn" type="password" autocomplete="off" style="width:100%;font-size:18px;padding:12px;margin-top:8px;border:2px solid var(--line);border-radius:12px" value="${esc(clave())}">
+   <button class="fila" id="claveOk" style="width:100%;padding:14px;margin-top:8px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:18px;font-weight:700">Guardar clave</button></div>`;
+  $("claveOk").onclick=async()=>{store.set("apolos_bot_tok",$("claveIn").value.trim());await sincronizar();verHoy();toast(ultimoError?"No se pudo conectar":"✓ Conectado")};
   $("volver").onclick=()=>{$("resumen").style.display="none";$("venta").style.display="block";pintar()};
   $("resumen").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{
     if(!b.dataset.sure){b.dataset.sure=1;b.textContent="¿Borrar?";return}
-    const n=b.dataset.k;store.set("apolos_ventas",store.get("apolos_ventas",[]).filter(v=>!(v.d===hoyISO()&&v.modo==="evento"&&String(v.n)===n)));
+    const k=b.dataset.k;
+    store.set("apolos_ventas",store.get("apolos_ventas",[]).filter(v=>!(v.d===hoyISO()&&v.modo==="evento"&&(v.id===k||("n"+v.n)===k))));
+    if(remotas&&!k.startsWith("n")){remotas=remotas.filter(v=>v.id!==k);api({action:"anular",id:k}).catch(()=>toast("Sin señal: bórrala de nuevo después"))}
     verHoy();toast("Venta borrada")});
 }
-$("verHoy").onclick=verHoy;
-pintar();
+$("verHoy").onclick=async()=>{verHoy();await sincronizar();if($("resumen").style.display!=="none")verHoy()};
+pintar();sincronizar();
+setInterval(()=>{sincronizar().then(()=>{if($("venta").style.display!=="none")pintar()})},20000);
+window.addEventListener("online",()=>sincronizar().then(pintar));
 </script>
 </body>
 </html>
