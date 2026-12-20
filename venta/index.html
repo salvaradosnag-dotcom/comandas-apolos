@@ -86,6 +86,8 @@ const API="https://esluzyodiqcjbwjijwqq.supabase.co/functions/v1/evento-ventas";
 const clave=()=>store.get("apolos_bot_tok","");
 let disp=store.get("apolos_disp","");if(!disp){disp="c"+Math.random().toString(36).slice(2,8);store.set("apolos_disp",disp)}
 let remotas=null;let ultimoError="";
+// el 20/12 no hubo almuerzo: lo cobrado en modo Almuerzo de la app de comandas ese día es del evento
+if(!store.get("apolos_fix20",false)){const vs=store.get("apolos_ventas",[]);vs.forEach(v=>{if(v.d==="2026-12-20"&&v.modo==="almuerzo"){v.modo="evento";v.pagado=true}});store.set("apolos_ventas",vs);store.set("apolos_fix20",true)}
 async function api(body){const r=await fetch(API,{method:"POST",headers:{"content-type":"application/json","x-comandas-token":clave()},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error(j.error||("error "+r.status));return j}
 // toda venta del evento en este teléfono lleva un id; las de la app de comandas también (así se suben las de hoy)
