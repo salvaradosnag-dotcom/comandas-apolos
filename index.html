@@ -79,7 +79,7 @@ body:not(.modo-ev) .solo-ev{display:none!important}
 </style>
 </head>
 <body>
-<header><h1>Comandas Apolo's</h1><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="mini" id="modoBtn">🍽 Almuerzo</button><button class="hoy" id="hoyBtn">Hoy $0</button><button class="mini" id="histBtn">🕘</button><span class="num" id="numTag">#1</span></span></header>
+<header><h1>Comandas Apolo's</h1><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="mini" id="modoBtn">🍽 Almuerzo</button><button class="hoy" id="hoyBtn">Hoy $0</button><button class="mini solo-ev" id="prnHead">🖨 Impresora</button><button class="mini" id="histBtn">🕘 Anteriores</button><span class="num" id="numTag">#1</span></span></header>
 <main>
   <div id="form">
     <div class="card" id="cardAdd">
@@ -493,6 +493,8 @@ function showResumen(){
     store.set("apolos_ventas",ventas);pintarHoy();showResumen();toast("Pedido borrado")});
 }
 $("hoyBtn").onclick=showResumen;
+$("prnHead").onclick=()=>{if(bt.tx){toast("✓ Impresora conectada");return}
+  connect().then(()=>{$("prnHead").textContent="🖨 ✓";toast("✓ Impresora conectada")}).catch(e=>toast("No se pudo conectar: "+errMsg(e)))};
 function aplicarModo(){
   document.body.classList.toggle("modo-ev",modo==="evento");
   $("modoBtn").textContent=modo==="evento"?"🎪 Evento":"🍽 Almuerzo";
@@ -505,6 +507,10 @@ $("modoBtn").onclick=()=>{if(lines.length&&!$("modoBtn").dataset.sure){$("modoBt
   toast(modo==="evento"?"Modo evento":"Modo almuerzo")};
 // cobro rápido del evento: registra la venta y deja listo el pedido siguiente, sin imprimir
 $("ventaBtn").onclick=()=>{if(!lines.length){toast("Agrega al menos un producto");return}
+  // queda en "Anteriores" y, si la impresora está conectada, se imprime sola
+  $("pagado").checked=true;const url=buildTicket();$("img").src=url;saveHist();
+  if(bt.tx){const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=im.width;c.height=im.height;c.getContext("2d").drawImage(im,0,0);
+    printCanvas(c,1).catch(e=>toast("No imprimió: "+errMsg(e)))};im.src=url}
   const n=num,t=registrarVenta(true);num++;store.set("apolos_num",num);clearForm();$("pago").querySelector('[data-v="Efectivo"]').click();renderMenu();toast("✓ Pedido #"+n+" · "+clp(t))};
 // comanda en evento: igual que en almuerzo, pero queda registrada como pagada y no se manda al bot
 $("genBtn2").onclick=()=>{if(!lines.length){toast("Agrega al menos un producto");return}
