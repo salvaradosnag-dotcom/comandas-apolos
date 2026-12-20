@@ -500,6 +500,12 @@ function registrarVenta(pagadoYa){
   ventas.push(nv);
   ventas=ventas.slice(-3000);store.set("apolos_ventas",ventas);pintarHoy();if(modo==="evento")evSync();return total;
 }
+// arma la comanda de una venta ya registrada (para reimprimir las antiguas), sin tocar el pedido en curso
+function ticketDeVenta(v){
+  const g={lines,num,pago,tipo,pg:$("pagado").checked,f:["cliente","fono","dir","hora","obs"].map(i=>$(i).value)};
+  try{lines=(v.items||[]).map(i=>({name:i.n,cat:"",price:i.p,qty:i.q,mods:[],note:""}));num=v.n||"-";pago=v.pago||"Efectivo";tipo="Retiro";
+    $("pagado").checked=v.pagado!==false;["cliente","fono","dir","hora","obs"].forEach(i=>$(i).value="");return buildTicket()}
+  finally{lines=g.lines;num=g.num;pago=g.pago;tipo=g.tipo;$("pagado").checked=g.pg;["cliente","fono","dir","hora","obs"].forEach((i,k)=>$(i).value=g.f[k])}}
 function pintarHoy(){const vs=ventasHoy();$("hoyBtn").textContent="Hoy "+clp(vs.reduce((s,v)=>s+v.total,0))+" · "+vs.length}
 function showResumen(){
   $("form").style.display="none";$("out").style.display="none";$("barForm").style.display="none";$("barOut").style.display="none";
@@ -513,9 +519,11 @@ function showResumen(){
    ${vs.length?`<table class="res" style="margin-top:10px">${filas(porPago).map(([k,m])=>`<tr><td>${esc(k)}</td><td class="r">${clp(m)}</td></tr>`).join("")}</table>`:""}</div>
    ${vs.length?`<div class="card"><h2>Por producto</h2><table class="res"><tr><th>Producto</th><th class="r">Cant.</th><th class="r">Total</th></tr>
    ${filas(porProd).sort((a,b)=>b[1].m-a[1].m).map(([k,x])=>`<tr><td>${esc(k)}</td><td class="r">${x.q}</td><td class="r">${clp(x.m)}</td></tr>`).join("")}</table></div>
-   <div class="card"><h2>Pedidos</h2><table class="res">${vs.slice().reverse().map(v=>`<tr><td>${v.n?"#"+v.n+" · ":""}${v.h}<div class="hint">${esc(v.items.map(i=>i.q+"x "+i.n).join(", "))} · ${esc(v.pago)}${v.pagado?"":" · por cobrar"}</div></td><td class="r">${clp(v.total)}</td><td class="r"><button class="del" data-borra="${v.d}|${v.n}|${v.modo}|${esc(v.id||"")}">✕</button></td></tr>`).join("")}</table>
-   <div class="hint" style="margin-top:6px">✕ borra un pedido mal ingresado (toca dos veces).</div></div>`:""}`;
+   <div class="card"><h2>Pedidos</h2><table class="res">${vs.slice().reverse().map(v=>`<tr><td>${v.n?"#"+v.n+" · ":""}${v.h}<div class="hint">${esc(v.items.map(i=>i.q+"x "+i.n).join(", "))} · ${esc(v.pago)}${v.pagado?"":" · por cobrar"}</div></td><td class="r">${clp(v.total)}</td><td class="r"><button class="mini" data-imp="${esc(v.id||(v.d+"|"+v.n))}">🖨</button></td><td class="r"><button class="del" data-borra="${v.d}|${v.n}|${v.modo}|${esc(v.id||"")}">✕</button></td></tr>`).join("")}</table>
+   <div class="hint" style="margin-top:6px">🖨 abre la comanda para imprimirla. ✕ borra un pedido mal ingresado (toca dos veces).</div></div>`:""}`;
   $("histBack").onclick=()=>show(false);
+  $("hist").querySelectorAll("[data-imp]").forEach(b=>b.onclick=()=>{const k=b.dataset.imp;const v=vs.find(x=>(x.id||(x.d+"|"+x.n))===k);if(!v)return;
+    const url=ticketDeVenta(v);$("img").src=url;setCanvasFrom(url);show(true);prnStatus(bt.tx?"✓ Conectada: "+bt.dev.name:"Comanda"+(v.n?" #"+v.n:"")+" (reimpresión)",!!bt.tx)});
   $("hist").querySelectorAll("[data-borra]").forEach(b=>b.onclick=()=>{
     if(!b.dataset.sure){b.dataset.sure=1;b.textContent="¿Borrar?";return}
     const [d,n,m,id]=b.dataset.borra.split("|");ventas=ventas.filter(v=>!(id?v.id===id:(v.d===d&&String(v.n)===n&&v.modo===m)));
