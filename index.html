@@ -176,7 +176,11 @@ const EVENTO_MENU=[
  {cat:"Para tomar",name:"Café",price:500},
  {cat:"Para tomar",name:"Té",price:500}
 ];
-let modo=store.get("apolos_modo","almuerzo");
+// durante el evento (hasta el 20/12) el teléfono sin modo guardado abre en Evento
+const _hoyEv=(()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()})()<=20261220;
+let modo=store.get("apolos_modo",_hoyEv?"evento":"almuerzo");
+// si el menú del evento quedó vacío o dañado, vuelve el del evento (las ventas no se tocan)
+{const me=store.get("apolos_menu_evento",null);if(me!==null&&(!Array.isArray(me)||!me.some(m=>m&&String(m.name||"").trim())))store.set("apolos_menu_evento",EVENTO_MENU)}
 const menuKey=()=>modo==="evento"?"apolos_menu_evento":"apolos_menu";
 let menu=store.get(menuKey(),modo==="evento"?EVENTO_MENU:DEFAULT_MENU);
 // 20/12: el choriqueso sube a $1.500 también en los teléfonos que ya tenían guardado el menú del evento (una sola vez)
