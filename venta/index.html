@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Venta Apolo's</title>
+<style>
+:root{--bg:#f6f3ee;--ink:#1c1b19;--mut:#6b665f;--acc:#c2410c;--ok:#15803d;--line:#e2dbd0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:620px;margin:0 auto;padding:10px 10px 12px}
+h1{font-size:22px;margin:6px 4px 10px;display:flex;justify-content:space-between;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.p{position:relative;border:2px solid var(--line);background:#fff;border-radius:16px;padding:14px 10px;min-height:96px;text-align:left;font-size:20px;font-weight:700;color:var(--ink);line-height:1.15}
+.p small{display:block;font-size:22px;color:var(--acc);margin-top:6px;font-weight:800}
+.p:active{background:#fde7d9}
+.p .c{position:absolute;top:8px;right:8px;background:var(--ink);color:#fff;border-radius:999px;min-width:34px;height:34px;font-size:20px;display:flex;align-items:center;justify-content:center;padding:0 8px}
+.caja{background:#fff;border:2px solid var(--line);border-radius:16px;padding:12px;margin-top:12px}
+.lin{display:flex;align-items:center;gap:8px;font-size:19px;padding:6px 0;border-top:1px solid var(--line)}
+.lin:first-child{border-top:0}
+.lin span{flex:1}
+.menos{width:48px;height:44px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:26px;font-weight:800}
+.total{display:flex;justify-content:space-between;align-items:baseline;font-size:26px;font-weight:800;margin-top:6px}
+.total b{font-size:40px}
+.pagos{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.pagos button{padding:16px 4px;border-radius:14px;border:2px solid var(--line);background:#fff;font-size:18px;font-weight:800}
+.pagos button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.cobrar{width:100%;margin-top:12px;padding:22px;border:0;border-radius:16px;background:var(--ok);color:#fff;font-size:28px;font-weight:800}
+.cobrar:disabled{background:#a3a3a3}
+.fila{display:flex;gap:8px;margin-top:10px}
+.fila button{flex:1;padding:16px;border-radius:14px;border:2px solid var(--line);background:#fff;font-size:18px;font-weight:700}
+.vacio{color:var(--mut);font-size:18px;text-align:center;padding:10px}
+.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--ok);color:#fff;padding:22px 28px;border-radius:18px;font-size:26px;font-weight:800;text-align:center;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+table{width:100%;border-collapse:collapse;font-size:18px}
+td{padding:8px 4px;border-top:1px solid var(--line)}
+td.r{text-align:right;white-space:nowrap}
+.big{font-size:40px;font-weight:800;margin:4px 0}
+.mut{color:var(--mut);font-size:16px}
+.x{border:0;background:none;font-size:22px;color:var(--mut);padding:4px 8px}
+</style>
+</head>
+<body>
+<main id="venta">
+  <h1><span>Venta Apolo's</span><span class="mut" id="hoyMini"></span></h1>
+  <div class="grid" id="productos"></div>
+  <div class="caja">
+    <div id="lineas"></div>
+    <div class="total"><span>Total</span><b id="total">$0</b></div>
+    <div class="pagos" id="pagos">
+      <button data-v="Efectivo" class="on">💵 Efectivo</button>
+      <button data-v="Transferencia">📲 Transf.</button>
+      <button data-v="Tarjeta">💳 Tarjeta</button>
+    </div>
+    <button class="cobrar" id="cobrar" disabled>Cobrar</button>
+    <div class="fila"><button id="borrar">Borrar pedido</button><button id="verHoy">📊 Vendido hoy</button></div>
+  </div>
+</main>
+<main id="resumen" style="display:none"></main>
+<div class="toast" id="toast"></div>
+<script>
+// Precios del cartel del evento "Belleza en tu Barrio" (20/12).
+const PRODUCTOS=[
+ {n:"Choriqueso",p:1500},
+ {n:"Sellado jamón queso",p:1500},
+ {n:"Sopaipillas con pebre",p:1500},
+ {n:"Sopaipillas con pebre y queso",p:2000},
+ {n:"Torta galleta manjar",p:1500},
+ {n:"Torta galleta limón",p:1500},
+ {n:"Tiramisú",p:2000},
+ {n:"Café o té",p:500},
+ {n:"Cola de mono 1 L con funda",p:18000},
+ {n:"Cola de mono 1 L sin funda",p:10000}
+];
+// Se guarda en el mismo lugar que la app de comandas (modo evento), así ambos suman el mismo vendido del día.
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const $=id=>document.getElementById(id);
+const clp=n=>"$"+Math.round(n).toLocaleString("es-CL");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hoyISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+let pedido={};let pago="Efectivo";
+function toast(t){const e=$("toast");e.innerHTML=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1600)}
+function ventasHoy(){return store.get("apolos_ventas",[]).filter(v=>v.d===hoyISO()&&v.modo==="evento")}
+function pintar(){
+  $("productos").innerHTML=PRODUCTOS.map((x,i)=>`<button class="p" data-i="${i}">${esc(x.n)}<small>${clp(x.p)}</small>${pedido[x.n]?`<span class="c">${pedido[x.n]}</span>`:""}</button>`).join("");
+  $("productos").querySelectorAll(".p").forEach(b=>b.onclick=()=>{const x=PRODUCTOS[+b.dataset.i];pedido[x.n]=(pedido[x.n]||0)+1;pintar()});
+  const ls=PRODUCTOS.filter(x=>pedido[x.n]);
+  $("lineas").innerHTML=ls.length?ls.map(x=>`<div class="lin"><span>${pedido[x.n]} × ${esc(x.n)}</span><b>${clp(pedido[x.n]*x.p)}</b><button class="menos" data-n="${esc(x.n)}">−</button></div>`).join(""):'<div class="vacio">Toca los productos para vender</div>';
+  $("lineas").querySelectorAll(".menos").forEach(b=>b.onclick=()=>{const n=b.dataset.n;pedido[n]--;if(pedido[n]<1)delete pedido[n];pintar()});
+  const t=ls.reduce((s,x)=>s+pedido[x.n]*x.p,0);
+  $("total").textContent=clp(t);
+  $("cobrar").disabled=!t;$("cobrar").textContent=t?"Cobrar "+clp(t):"Cobrar";
+  const vs=ventasHoy();$("hoyMini").textContent="Hoy "+clp(vs.reduce((s,v)=>s+v.total,0));
+}
+$("pagos").querySelectorAll("button").forEach(b=>b.onclick=()=>{pago=b.dataset.v;$("pagos").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))});
+function ponerPago(v){pago=v;$("pagos").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.v===v))}
+$("borrar").onclick=()=>{pedido={};ponerPago("Efectivo");pintar()};
+$("cobrar").onclick=()=>{
+  const items=PRODUCTOS.filter(x=>pedido[x.n]).map(x=>({n:x.n,q:pedido[x.n],p:x.p}));
+  if(!items.length)return;
+  const total=items.reduce((s,i)=>s+i.q*i.p,0);
+  let num=store.get("apolos_num",1);
+  const ventas=store.get("apolos_ventas",[]);
+  ventas.push({n:num,d:hoyISO(),h:new Date().toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"}),modo:"evento",total,pago,pagado:true,items,origen:"venta"});
+  store.set("apolos_ventas",ventas.slice(-3000));store.set("apolos_num",num+1);
+  toast("✓ Cobrado<br>"+clp(total)+"<br><span style='font-size:18px'>"+pago+"</span>");
+  pedido={};ponerPago("Efectivo");pintar();
+};
+function verHoy(){
+  $("venta").style.display="none";$("resumen").style.display="block";window.scrollTo(0,0);
+  const vs=ventasHoy();const tot=vs.reduce((s,v)=>s+v.total,0);
+  const porPago={};vs.forEach(v=>porPago[v.pago]=(porPago[v.pago]||0)+v.total);
+  const porProd={};vs.forEach(v=>v.items.forEach(i=>{const x=porProd[i.n]||(porProd[i.n]={q:0,m:0});x.q+=i.q;x.m+=i.q*i.p}));
+  $("resumen").innerHTML=`<h1><span>Vendido hoy</span></h1>
+   <div class="caja"><div class="big">${clp(tot)}</div><div class="mut">${vs.length} venta(s) en este teléfono</div>
+   <table style="margin-top:8px">${Object.entries(porPago).map(([k,m])=>`<tr><td>${esc(k)}</td><td class="r"><b>${clp(m)}</b></td></tr>`).join("")}</table></div>
+   ${vs.length?`<div class="caja"><b>Por producto</b><table>${Object.entries(porProd).sort((a,b)=>b[1].m-a[1].m).map(([k,x])=>`<tr><td>${esc(k)}</td><td class="r">${x.q}</td><td class="r">${clp(x.m)}</td></tr>`).join("")}</table></div>
+   <div class="caja"><b>Ventas</b><table>${vs.slice().reverse().map(v=>`<tr><td>${v.h} · ${esc(v.items.map(i=>i.q+"× "+i.n).join(", "))}<div class="mut">${esc(v.pago)}</div></td><td class="r"><b>${clp(v.total)}</b></td><td class="r"><button class="x" data-k="${v.n}">✕</button></td></tr>`).join("")}</table>
+   <div class="mut" style="margin-top:6px">Para borrar una venta mal hecha, toca ✕ dos veces.</div></div>`:""}
+   <button class="cobrar" id="volver" style="background:var(--ink)">← Volver a vender</button>`;
+  $("volver").onclick=()=>{$("resumen").style.display="none";$("venta").style.display="block";pintar()};
+  $("resumen").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{
+    if(!b.dataset.sure){b.dataset.sure=1;b.textContent="¿Borrar?";return}
+    const n=b.dataset.k;store.set("apolos_ventas",store.get("apolos_ventas",[]).filter(v=>!(v.d===hoyISO()&&v.modo==="evento"&&String(v.n)===n)));
+    verHoy();toast("Venta borrada")});
+}
+$("verHoy").onclick=verHoy;
+pintar();
+</script>
+</body>
+</html>
