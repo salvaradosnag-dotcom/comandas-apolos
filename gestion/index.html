@@ -3,6 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      // Si Chrome abre la app en "Sitio de escritorio" en un celular, la dibuja a 980 px y todo se ve chico.
+      // Aquí se agranda la página para que vuelva a ocupar el ancho de la pantalla.
+      (function () {
+        var raiz = document.documentElement;
+        function ajustar() {
+          var ancho = Math.min(screen.width, screen.height);
+          if (screen.width > screen.height) ancho = Math.max(screen.width, screen.height);
+          var tactil = (navigator.maxTouchPoints || 0) > 0;
+          raiz.style.zoom = '';
+          var z = window.innerWidth / ancho;
+          if (tactil && ancho > 0 && ancho < 760 && z > 1.3) {
+            raiz.style.zoom = z;
+            raiz.style.setProperty('--vh', (window.innerHeight / z / 100) + 'px');
+          } else {
+            raiz.style.removeProperty('--vh');
+          }
+        }
+        ajustar();
+        window.addEventListener('resize', ajustar);
+        window.addEventListener('orientationchange', ajustar);
+      })();
+    </script>
     <meta name="theme-color" content="#141414" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet" />
@@ -13,8 +36,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Apolo&#39;s" />
     <title>Apolo's Lunch</title>
-    <script type="module" crossorigin src="./assets/index-De8t6EcW.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-unlZxXbr.css">
+    <script type="module" crossorigin src="./assets/index-CwEgnMqT.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DoLY6CQ7.css">
   </head>
   <body>
     <div id="root"></div>
