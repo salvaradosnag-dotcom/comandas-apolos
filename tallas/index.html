@@ -47,7 +47,7 @@ $("persona").onchange=()=>{const l=$("local").value,v=$("persona").value;st={};
  const otro=v==="otro";$("otro").classList.toggle("hidden",!otro);
  if(!v){["cArea","cPolera","cPant","cCant","enviar"].forEach(x=>show(x,false));return}
  const tipo=otro?"?":L[l][+v][1];st.tipo=tipo;
- const pol=tipo!=="J",pan=tipo!=="P";
+ const pol=true,pan=tipo!=="P";
  show("cArea",l.startsWith("Doggis")&&tipo!=="J");chips($("area"),["Doggis","Heladería"],"area");
  show("cPolera",pol);chips($("polera"),POL,"polera");show("cPant",pan);chips($("pant"),PAN,"pant");
  show("cCant",true);const op=tipo!=="J";
