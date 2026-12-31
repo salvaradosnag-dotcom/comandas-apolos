@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Tallas de uniforme</title>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f4f6;color:#111827}
+main{max-width:480px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:8px 0 4px}p.sub{color:#6b7280;margin:0 0 18px;font-size:15px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+label{display:block;font-weight:600;margin-bottom:8px}
+select,input,textarea{width:100%;font-size:17px;padding:12px;border:1px solid #d1d5db;border-radius:10px;background:#fff;box-sizing:border-box}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{flex:1 0 22%;padding:12px 0;font-size:16px;border:1px solid #d1d5db;border-radius:10px;background:#fff}
+.chips button.on{background:#111827;color:#fff;border-color:#111827}
+.hint{color:#6b7280;font-size:13px;margin-top:6px}.hidden{display:none}
+#enviar{width:100%;padding:16px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#111827;color:#fff}
+#enviar:disabled{opacity:.5}.ok{text-align:center;padding:30px 10px}.err{color:#dc2626;margin-top:10px}
+</style></head><body><main>
+<div id="form">
+<h1>Tallas de uniforme</h1><p class="sub">Elige tu local y tu nombre, marca tu talla y envía. Toma 1 minuto.</p>
+<div class="card"><label for="local">Tu local</label><select id="local"><option value="">Elige…</option></select></div>
+<div class="card hidden" id="cPersona"><label for="persona">Tu nombre</label><select id="persona"></select>
+<input id="otro" class="hidden" placeholder="Escribe tu nombre y apellido" maxlength="80" style="margin-top:10px"></div>
+<div class="card hidden" id="cArea"><label>¿Dónde trabajas?</label><div class="chips" id="area"></div></div>
+<div class="card hidden" id="cPolera"><label>Talla de polera</label><div class="chips" id="polera"></div></div>
+<div class="card hidden" id="cPant"><label>Talla de pantalón</label><div class="chips" id="pant"></div><div class="hint">Si no sabes tu talla, elige la más cercana y anótalo abajo.</div></div>
+<div class="card hidden" id="cCom"><label for="com">Comentario (opcional)</label><textarea id="com" rows="2" maxlength="200" placeholder="Ej: prefiero manga larga, talla especial…"></textarea></div>
+<button id="enviar" class="hidden" disabled>Enviar</button><div class="err" id="err"></div>
+</div>
+<div id="listo" class="card ok hidden"><h1>¡Listo, gracias!</h1><p class="sub" id="resumen"></p><p class="hint">Si te equivocaste, vuelve a llenar el formulario: vale la última respuesta.</p></div>
+</main>
+<script>
+const URL_API="https://esluzyodiqcjbwjijwqq.supabase.co/rest/v1/uniforme_tallas";
+const KEY="sb_publishable_cunShKsS5pQZi9-yD5OK1Q_ljVSB-sK";
+const L={"Juan Maestro ZF": [["Brayan U.", "J"], ["Bryan R.", "J"], ["Francisca Q.", "J"], ["Rodrigo R.", "J"], ["Francisca P.", "J"], ["Estefani M.", "I"], ["Constanza V.", "I"], ["Catalina C.", "I"], ["Elizalba D.", "I"], ["Thiare C.", "I"], ["Daniel G.", "I"], ["Gabriel C.", "I"], ["Samantha M.", "I"], ["Melanie T.", "P"]], "Doggis + Heladería EU": [["Tahisha G.", "J"], ["Karla O.", "J"], ["Hazel C.", "J"], ["Ruth G.", "I"], ["Dayris N.", "I"], ["Dafne R.", "I"], ["Yarikza O.", "I"], ["Kenneimy F.", "I"], ["María del Carmen V.", "I"], ["Maridalia R.", "I"], ["Álvaro R.", "I"], ["Kerem V.", "I"], ["Sofía V.", "I"], ["Belinda U.", "I"], ["Anahi M.", "P"], ["Ariel M.", "P"], ["Catalina C.", "P"], ["Patricia B.", "P"], ["Noemí G.", "P"]], "Tommy Beans ZF": [["Constanza C.", "J"], ["Gabriel C.", "J"], ["Yanina F.", "J"], ["Ainara B.", "I"], ["Antonia V.", "I"], ["Bastián N.", "I"], ["Bayron D.", "I"], ["Camila C.", "I"], ["Daniel B.", "I"], ["Diana V.", "I"], ["Ignacio H.", "I"], ["Javiera O.", "I"], ["Miriam V.", "I"], ["Renato T.", "I"], ["Sebastián V.", "I"], ["Tristán O.", "I"]], "Tommy Beans EU": [["María Vanessa C.", "J"], ["Rosa D.", "J"], ["Alejandra U.", "J"], ["Bárbara B.", "J"], ["Vicente G.", "J"], ["Alexander A.", "I"], ["Alexis V.", "I"], ["Aylin O.", "I"], ["Javiera T.", "I"], ["Joseph Z.", "I"], ["Josué G.", "I"], ["María Paz P.", "I"], ["Matilda B.", "I"], ["Steven E.", "I"]], "Doc Pop Corn ZF": [["Alejandra R.", "J"], ["Bryan M.", "I"], ["Camila A.", "I"], ["Leo Q.", "I"]]};
+const POL=["XS","S","M","L","XL","XXL","3XL","4XL"],PAN=["36","38","40","42","44","46","48","50","52","54","56","58","60"];
+const $=id=>document.getElementById(id);let st={};
+Object.keys(L).forEach(k=>$("local").add(new Option(k,k)));
+function chips(el,vals,key){el.innerHTML="";vals.forEach(v=>{const b=document.createElement("button");b.type="button";b.textContent=v;b.onclick=()=>{st[key]=v;[...el.children].forEach(c=>c.classList.toggle("on",c===b));check()};el.appendChild(b)})}
+function show(id,on){$(id).classList.toggle("hidden",!on)}
+$("local").onchange=()=>{const l=$("local").value;st={};const p=$("persona");p.innerHTML="";p.add(new Option("Elige…",""));
+ if(l){L[l].forEach(([n,t],i)=>p.add(new Option(n,i)));p.add(new Option("No estoy en la lista","otro"))}
+ show("cPersona",!!l);["cArea","cPolera","cPant","cCom","enviar"].forEach(x=>show(x,false));$("otro").classList.add("hidden");};
+$("persona").onchange=()=>{const l=$("local").value,v=$("persona").value;st={};
+ const otro=v==="otro";$("otro").classList.toggle("hidden",!otro);
+ if(!v){["cArea","cPolera","cPant","cCom","enviar"].forEach(x=>show(x,false));return}
+ const tipo=otro?"?":L[l][+v][1];st.tipo=tipo;
+ const pol=tipo!=="J",pan=tipo!=="P";
+ show("cArea",l.startsWith("Doggis")&&tipo!=="J");chips($("area"),["Doggis","Heladería"],"area");
+ show("cPolera",pol);chips($("polera"),POL,"polera");show("cPant",pan);chips($("pant"),PAN,"pant");
+ show("cCom",true);show("enviar",true);check()};
+$("otro").oninput=check;
+function check(){const l=$("local").value,v=$("persona").value;if(!v){$("enviar").disabled=true;return}
+ let ok=true;if(v==="otro"&&$("otro").value.trim().length<3)ok=false;
+ if(!$("cArea").classList.contains("hidden")&&!st.area)ok=false;
+ if(!$("cPolera").classList.contains("hidden")&&!st.polera)ok=false;
+ if(!$("cPant").classList.contains("hidden")&&!st.pant)ok=false;$("enviar").disabled=!ok}
+$("enviar").onclick=async()=>{const l=$("local").value,v=$("persona").value,otro=v==="otro";
+ const body={local:l,persona:otro?$("otro").value.trim():L[l][+v][0],persona_en_lista:!otro,
+  area:$("cArea").classList.contains("hidden")?null:st.area,
+  talla_polera:$("cPolera").classList.contains("hidden")?null:st.polera,
+  talla_pantalon:$("cPant").classList.contains("hidden")?null:st.pant,
+  comentario:$("com").value.trim()||null};
+ $("enviar").disabled=true;$("err").textContent="";
+ try{const r=await fetch(URL_API,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status);
+  $("form").classList.add("hidden");$("listo").classList.remove("hidden");
+  $("resumen").textContent=body.persona+" · "+l+(body.talla_polera?" · Polera "+body.talla_polera:"")+(body.talla_pantalon?" · Pantalón "+body.talla_pantalon:"");
+ }catch(e){$("err").textContent="No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.";$("enviar").disabled=false}};
+</script></body></html>
