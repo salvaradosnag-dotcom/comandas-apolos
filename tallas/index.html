@@ -21,8 +21,12 @@ select,input,textarea{width:100%;font-size:17px;padding:12px;border:1px solid #d
 <input id="otro" class="hidden" placeholder="Escribe tu nombre y apellido" maxlength="80" style="margin-top:10px"></div>
 <div class="card hidden" id="cArea"><label>¿Dónde trabajas?</label><div class="chips" id="area"></div></div>
 <div class="card hidden" id="cPolera"><label>Talla de polera</label><div class="chips" id="polera"></div></div>
-<div class="card hidden" id="cPant"><label>Talla de pantalón</label><div class="chips" id="pant"></div><div class="hint">Si no sabes tu talla, elige la más cercana y anótalo abajo.</div></div>
-<div class="card hidden" id="cCom"><label for="com">Comentario (opcional)</label><textarea id="com" rows="2" maxlength="200" placeholder="Ej: prefiero manga larga, talla especial…"></textarea></div>
+<div class="card hidden" id="cPant"><label>Talla de pantalón</label><div class="chips" id="pant"></div><div class="hint">El pantalón todavía se está evaluando. Si no sabes tu talla, elige la más cercana.</div></div>
+<div class="card hidden" id="cCant"><label>¿Cuántas prendas de uniforme tienes hoy?</label>
+<div id="qPol"><div class="hint" style="margin:6px 0">Poleras o camisas de uniforme</div><div class="chips" id="nPol"></div></div>
+<div id="qJoc"><div class="hint" style="margin:12px 0 6px">Jockeys</div><div class="chips" id="nJoc"></div></div>
+<div id="qPec"><div class="hint" style="margin:12px 0 6px">Pecheras</div><div class="chips" id="nPec"></div></div>
+<div id="qPan"><div class="hint" style="margin:12px 0 6px">Pantalones de uniforme</div><div class="chips" id="nPan"></div></div></div>
 <button id="enviar" class="hidden" disabled>Enviar</button><div class="err" id="err"></div>
 </div>
 <div id="listo" class="card ok hidden"><h1>¡Listo, gracias!</h1><p class="sub" id="resumen"></p><p class="hint">Si te equivocaste, vuelve a llenar el formulario: vale la última respuesta.</p></div>
@@ -31,34 +35,39 @@ select,input,textarea{width:100%;font-size:17px;padding:12px;border:1px solid #d
 const URL_API="https://esluzyodiqcjbwjijwqq.supabase.co/rest/v1/uniforme_tallas";
 const KEY="sb_publishable_cunShKsS5pQZi9-yD5OK1Q_ljVSB-sK";
 const L={"Juan Maestro ZF": [["Brayan U.", "J"], ["Bryan R.", "J"], ["Francisca Q.", "J"], ["Rodrigo R.", "J"], ["Francisca P.", "J"], ["Estefani M.", "I"], ["Constanza V.", "I"], ["Catalina C.", "I"], ["Elizalba D.", "I"], ["Thiare C.", "I"], ["Daniel G.", "I"], ["Gabriel C.", "I"], ["Samantha M.", "I"], ["Melanie T.", "P"]], "Doggis + Heladería EU": [["Tahisha G.", "J"], ["Karla O.", "J"], ["Hazel C.", "J"], ["Ruth G.", "I"], ["Dayris N.", "I"], ["Dafne R.", "I"], ["Yarikza O.", "I"], ["Kenneimy F.", "I"], ["María del Carmen V.", "I"], ["Maridalia R.", "I"], ["Álvaro R.", "I"], ["Kerem V.", "I"], ["Sofía V.", "I"], ["Belinda U.", "I"], ["Anahi M.", "P"], ["Ariel M.", "P"], ["Catalina C.", "P"], ["Patricia B.", "P"], ["Noemí G.", "P"]], "Tommy Beans ZF": [["Constanza C.", "J"], ["Gabriel C.", "J"], ["Yanina F.", "J"], ["Ainara B.", "I"], ["Antonia V.", "I"], ["Bastián N.", "I"], ["Bayron D.", "I"], ["Camila C.", "I"], ["Daniel B.", "I"], ["Diana V.", "I"], ["Ignacio H.", "I"], ["Javiera O.", "I"], ["Miriam V.", "I"], ["Renato T.", "I"], ["Sebastián V.", "I"], ["Tristán O.", "I"]], "Tommy Beans EU": [["María Vanessa C.", "J"], ["Rosa D.", "J"], ["Alejandra U.", "J"], ["Bárbara B.", "J"], ["Vicente G.", "J"], ["Alexander A.", "I"], ["Alexis V.", "I"], ["Aylin O.", "I"], ["Javiera T.", "I"], ["Joseph Z.", "I"], ["Josué G.", "I"], ["María Paz P.", "I"], ["Matilda B.", "I"], ["Steven E.", "I"]], "Doc Pop Corn ZF": [["Alejandra R.", "J"], ["Bryan M.", "I"], ["Camila A.", "I"], ["Leo Q.", "I"]]};
-const POL=["XS","S","M","L","XL","XXL","3XL","4XL"],PAN=["36","38","40","42","44","46","48","50","52","54","56","58","60"];
+const NUM=["0","1","2","3","4 o más"];const POL=["XS","S","M","L","XL","XXL","3XL","4XL"],PAN=["36","38","40","42","44","46","48","50","52","54","56","58","60"];
 const $=id=>document.getElementById(id);let st={};
 Object.keys(L).forEach(k=>$("local").add(new Option(k,k)));
 function chips(el,vals,key){el.innerHTML="";vals.forEach(v=>{const b=document.createElement("button");b.type="button";b.textContent=v;b.onclick=()=>{st[key]=v;[...el.children].forEach(c=>c.classList.toggle("on",c===b));check()};el.appendChild(b)})}
 function show(id,on){$(id).classList.toggle("hidden",!on)}
 $("local").onchange=()=>{const l=$("local").value;st={};const p=$("persona");p.innerHTML="";p.add(new Option("Elige…",""));
  if(l){L[l].forEach(([n,t],i)=>p.add(new Option(n,i)));p.add(new Option("No estoy en la lista","otro"))}
- show("cPersona",!!l);["cArea","cPolera","cPant","cCom","enviar"].forEach(x=>show(x,false));$("otro").classList.add("hidden");};
+ show("cPersona",!!l);["cArea","cPolera","cPant","cCant","enviar"].forEach(x=>show(x,false));$("otro").classList.add("hidden");};
 $("persona").onchange=()=>{const l=$("local").value,v=$("persona").value;st={};
  const otro=v==="otro";$("otro").classList.toggle("hidden",!otro);
- if(!v){["cArea","cPolera","cPant","cCom","enviar"].forEach(x=>show(x,false));return}
+ if(!v){["cArea","cPolera","cPant","cCant","enviar"].forEach(x=>show(x,false));return}
  const tipo=otro?"?":L[l][+v][1];st.tipo=tipo;
  const pol=tipo!=="J",pan=tipo!=="P";
  show("cArea",l.startsWith("Doggis")&&tipo!=="J");chips($("area"),["Doggis","Heladería"],"area");
  show("cPolera",pol);chips($("polera"),POL,"polera");show("cPant",pan);chips($("pant"),PAN,"pant");
- show("cCom",true);show("enviar",true);check()};
+ show("cCant",true);const op=tipo!=="J";
+ [["qPol","nPol","nPol",true],["qJoc","nJoc","nJoc",op],["qPec","nPec","nPec",op],["qPan","nPan","nPan",pan]].forEach(([q,el,k,on])=>{$(q).classList.toggle("hidden",!on);chips($(el),NUM,k)});
+ show("enviar",true);check()};
 $("otro").oninput=check;
 function check(){const l=$("local").value,v=$("persona").value;if(!v){$("enviar").disabled=true;return}
  let ok=true;if(v==="otro"&&$("otro").value.trim().length<3)ok=false;
  if(!$("cArea").classList.contains("hidden")&&!st.area)ok=false;
  if(!$("cPolera").classList.contains("hidden")&&!st.polera)ok=false;
- if(!$("cPant").classList.contains("hidden")&&!st.pant)ok=false;$("enviar").disabled=!ok}
+ if(!$("cPant").classList.contains("hidden")&&!st.pant)ok=false;
+ [["qPol","nPol"],["qJoc","nJoc"],["qPec","nPec"],["qPan","nPan"]].forEach(([q,k])=>{if(!$(q).classList.contains("hidden")&&st[k]===undefined)ok=false});
+ $("enviar").disabled=!ok}
+function n(q,k){return $(q).classList.contains("hidden")?null:NUM.indexOf(st[k])}
 $("enviar").onclick=async()=>{const l=$("local").value,v=$("persona").value,otro=v==="otro";
  const body={local:l,persona:otro?$("otro").value.trim():L[l][+v][0],persona_en_lista:!otro,
   area:$("cArea").classList.contains("hidden")?null:st.area,
   talla_polera:$("cPolera").classList.contains("hidden")?null:st.polera,
   talla_pantalon:$("cPant").classList.contains("hidden")?null:st.pant,
-  comentario:$("com").value.trim()||null};
+  tiene_poleras:n("qPol","nPol"),tiene_jockeys:n("qJoc","nJoc"),tiene_pecheras:n("qPec","nPec"),tiene_pantalones:n("qPan","nPan")};
  $("enviar").disabled=true;$("err").textContent="";
  try{const r=await fetch(URL_API,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(body)});
   if(!r.ok)throw new Error(r.status);
